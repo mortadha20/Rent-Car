@@ -1,0 +1,11 @@
+{
+  "enable_biometric": "Activer la connexion biométrique",
+  "biometric_question": "Voulez-vous utiliser l'empreinte digitale ou Face ID pour vous connecter plus rapidement la prochaine fois ?",
+  "yes_activate": "Oui, Activer",
+  "no_thanks": "Non, Merci",
+  "biometric_activated": "Connexion biométrique activée avec succès !",
+  "biometric_failed": "L'authentification biométrique a échoué",
+  "google_signin_failed": "La connexion Google a échoué",
+  "login_to_continue": "Connectez-vous pour continuer",
+  "secure_login": "Vos données sont sécurisées avec nous"
+}

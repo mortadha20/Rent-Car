@@ -1,0 +1,11 @@
+{
+  "enable_biometric": "Enable Biometric Login",
+  "biometric_question": "Would you like to use fingerprint or Face ID to login faster next time?",
+  "yes_activate": "Yes, Activate",
+  "no_thanks": "No, Thanks",
+  "biometric_activated": "Biometric login activated successfully!",
+  "biometric_failed": "Biometric authentication failed",
+  "google_signin_failed": "Google sign in failed",
+  "login_to_continue": "Sign in to continue",
+  "secure_login": "Your data is secure with us"
+}
