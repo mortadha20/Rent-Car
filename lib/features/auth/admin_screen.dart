@@ -5,11 +5,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:path_provider/path_provider.dart';
+import 'package:flutter/rendering.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../core/models/car_model.dart';
 import '../../core/services/Qr_service.dart';
+import 'admin_map_screen.dart';
 
 class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key});
@@ -41,7 +46,6 @@ class AdminScreen extends StatelessWidget {
     try {
       await FirebaseAuth.instance.signOut();
       if (context.mounted) {
-        // Navigates to login and removes all previous screens from the stack
         Navigator.of(context)
             .pushNamedAndRemoveUntil('/login', (route) => false);
       }
@@ -67,6 +71,18 @@ class AdminScreen extends StatelessWidget {
           ),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.map, color: Colors.white),
+            tooltip: 'Track Cars on Map',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const AdminMapScreen(),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.qr_code, color: Colors.white),
             tooltip: 'Assign QR to all cars',
@@ -113,7 +129,7 @@ class AdminScreen extends StatelessWidget {
               title: Text('my_profile'.tr()),
               onTap: () => Navigator.pushNamed(context, '/profile'),
             ),
-            const Spacer(), // Pushes logout to the bottom
+            const Spacer(),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout, color: Colors.red),
@@ -186,87 +202,198 @@ class _AdminCarTile extends StatelessWidget {
     }
   }
 
-  // ✅ Show QR code dialog for existing car
   void _showQRDialog(BuildContext context) {
     final qrCode =
         car.qrCode.isNotEmpty ? car.qrCode : 'CAR-${car.id.toUpperCase()}';
     final carName = '${car.brand} ${car.model}';
+    final GlobalKey _qrKey = GlobalKey();
 
     showDialog(
       context: context,
-      builder: (context) => Center(
-        // Use Center + Material instead of AlertDialog
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            // Constrain the width manually so it doesn't need "Intrinsic" calculations
-            width: MediaQuery.of(context).size.width * 0.85,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min, // Keep it compact
-              children: [
-                Text(
-                  carName,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                carName,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1A2E),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  car.plate,
                   style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
+                    fontSize: 12,
+                    color: Color(0xFF888888),
                   ),
                 ),
-                const SizedBox(height: 20),
-
-                // This SizedBox is CRITICAL to stop the LayoutBuilder error
-                SizedBox(
-                  width: 200,
-                  height: 200,
-                  child: QrImageView(
-                    data: qrCode,
-                    version: QrVersions.auto,
-                    size: 200,
-                    gapless: false,
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    // Error recovery helps if the string is long
-                    errorCorrectionLevel: QrErrorCorrectLevel.M,
+              ),
+              const SizedBox(height: 20),
+              RepaintBoundary(
+                key: _qrKey,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: 200,
+                        height: 200,
+                        child: QrImageView(
+                          data: qrCode,
+                          version: QrVersions.auto,
+                          size: 200,
+                          gapless: false,
+                          backgroundColor: Colors.white,
+                          foregroundColor: Colors.black,
+                          errorCorrectionLevel: QrErrorCorrectLevel.M,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        qrCode,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          color: Color(0xFF1A1A2E),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-
-                const SizedBox(height: 20),
-                Text(
-                  qrCode,
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    color: Colors.grey[700],
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    TextButton.icon(
-                      onPressed: () => QRService.shareQRCode(qrCode, carName),
-                      icon: const Icon(Icons.share),
-                      label: const Text("Partager"),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          _downloadQRCode(context, _qrKey, carName),
+                      icon:
+                          const Icon(Icons.download, color: Color(0xFF4FC3F7)),
+                      label: Text(
+                        'download'.tr(),
+                        style: const TextStyle(color: Color(0xFF1A1A2E)),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
                     ),
-                    ElevatedButton(
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton.icon(
                       onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                      label: Text('close'.tr()),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF1A1A2E),
                         foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
-                      child: const Text("Fermer"),
                     ),
-                  ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadQRCode(
+      BuildContext context, GlobalKey qrKey, String carName) async {
+    try {
+      final RenderRepaintBoundary boundary =
+          qrKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final ui.Image image = await boundary.toImage(pixelRatio: 3.0);
+      final ByteData? byteData =
+          await image.toByteData(format: ui.ImageByteFormat.png);
+
+      if (byteData != null) {
+        final directory = await getApplicationDocumentsDirectory();
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final fileName = '${carName.replaceAll(' ', '_')}_$timestamp.png';
+        final filePath = '${directory.path}/$fileName';
+        final File file = File(filePath);
+
+        await file.writeAsBytes(byteData.buffer.asUint8List());
+
+        if (context.mounted) {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('QR Code Downloaded'),
+              content: Text('Saved to: $fileName'),
+              actions: [
+                TextButton.icon(
+                  onPressed: () async {
+                    await Share.shareXFiles(
+                      [XFile(filePath)],
+                      text: 'QR Code for $carName',
+                    );
+                  },
+                  icon: const Icon(Icons.share),
+                  label: const Text('Share'),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('OK'),
                 ),
               ],
             ),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to download QR code: $e'),
+            backgroundColor: Colors.red,
           ),
-        ),
+        );
+      }
+    }
+  }
+
+  void _viewCarOnMap(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SingleCarAdminMapScreen(car: car),
       ),
     );
   }
@@ -304,6 +431,7 @@ class _AdminCarTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(car.plate, style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 4),
             Row(
               children: [
                 Container(
@@ -318,6 +446,32 @@ class _AdminCarTile extends StatelessWidget {
                     style: const TextStyle(color: Colors.white, fontSize: 10),
                   ),
                 ),
+                const SizedBox(width: 8),
+                if (car.lat != 0.0 || car.lng != 0.0)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4FC3F7).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFF4FC3F7).withOpacity(0.3),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.location_on,
+                            size: 10, color: Color(0xFF4FC3F7)),
+                        SizedBox(width: 2),
+                        Text(
+                          'Located',
+                          style:
+                              TextStyle(fontSize: 9, color: Color(0xFF4FC3F7)),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ],
@@ -325,7 +479,11 @@ class _AdminCarTile extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ✅ QR button to view QR of existing car
+            IconButton(
+              icon: const Icon(Icons.map, color: Color(0xFF4FC3F7)),
+              tooltip: 'View on Map',
+              onPressed: () => _viewCarOnMap(context),
+            ),
             IconButton(
               icon: const Icon(Icons.qr_code_2, color: Color(0xFF4FC3F7)),
               onPressed: () => _showQRDialog(context),
@@ -352,7 +510,7 @@ class _AdminCarTile extends StatelessWidget {
   }
 }
 
-// ─── Sheet Ajout/Modif voiture ────────────────────────────────────────────────
+// ─── Sheet Ajout/Modif voiture AVEC lat/lng ───────────────────────────────────
 class _AddEditCarSheet extends StatefulWidget {
   final Car? car;
   const _AddEditCarSheet({this.car});
@@ -371,6 +529,9 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
   late TextEditingController _descCtrl;
   late TextEditingController _colorCtrl;
   late TextEditingController _yearCtrl;
+  // NOUVEAUX contrôleurs pour lat/lng
+  late TextEditingController _latCtrl;
+  late TextEditingController _lngCtrl;
 
   XFile? _imageFile;
   String _photoUrl = '';
@@ -388,8 +549,10 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
     _descCtrl = TextEditingController(text: c?.description ?? '');
     _colorCtrl = TextEditingController(text: c?.color ?? '');
     _yearCtrl = TextEditingController(text: c?.year.toString() ?? '');
-    _mileageCtrl =
-        TextEditingController(text: c?.mileage.toString() ?? '0'); // ✅ add
+    _mileageCtrl = TextEditingController(text: c?.mileage.toString() ?? '0');
+    // Initialisation des champs lat/lng
+    _latCtrl = TextEditingController(text: c?.lat.toString() ?? '0.0');
+    _lngCtrl = TextEditingController(text: c?.lng.toString() ?? '0.0');
     _photoUrl = c?.photoUrl ?? '';
     _isRented = c?.isRented ?? false;
   }
@@ -404,11 +567,12 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
       _descCtrl,
       _colorCtrl,
       _yearCtrl,
-      _mileageCtrl
+      _mileageCtrl,
+      _latCtrl,
+      _lngCtrl,
     ]) {
       c.dispose();
     }
-    {}
     super.dispose();
   }
 
@@ -421,14 +585,13 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
       maxHeight: 400,
     );
     if (pickedFile != null) {
-      setState(() => _imageFile = pickedFile); // ← no more File() wrapping
+      setState(() => _imageFile = pickedFile);
     }
   }
 
   Future<String?> _uploadImage(XFile file) async {
     try {
-      final bytes =
-          await file.readAsBytes(); // ← XFile.readAsBytes() works everywhere
+      final bytes = await file.readAsBytes();
       final base64String = base64Encode(bytes);
       return 'data:image/jpeg;base64,$base64String';
     } catch (e) {
@@ -441,7 +604,6 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
     showDialog(
       context: context,
       builder: (_) => Dialog(
-        // ✅ Use Dialog instead of AlertDialog
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -450,11 +612,12 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
             children: [
               Text(
                 carName,
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 16),
-              // ✅ Fixed size container — fixes the LayoutBuilder error
               SizedBox(
                 width: 220,
                 height: 220,
@@ -484,12 +647,6 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
                     color: Color(0xFF1A1A2E),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Scannez ce QR code pour accéder à cette voiture',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: Colors.grey),
               ),
               const SizedBox(height: 16),
               Row(
@@ -534,7 +691,6 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
         if (url != null) {
           finalPhotoUrl = url;
         } else {
-          // ✅ Warn the user the photo failed instead of silently dropping it
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -547,24 +703,28 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
         }
       }
 
+      // Récupérer les valeurs lat/lng
+      final double lat = double.tryParse(_latCtrl.text.trim()) ?? 0.0;
+      final double lng = double.tryParse(_lngCtrl.text.trim()) ?? 0.0;
+
       if (widget.car == null) {
-        // ✅ Generate the ID first so we can build qrCode before writing
         final docRef = FirebaseFirestore.instance.collection('cars').doc();
         final qrCode = 'CAR-${docRef.id.toUpperCase()}';
 
-        // ✅ Single atomic write — no race condition
         await docRef.set({
           'model': _modelCtrl.text.trim(),
           'brand': _brandCtrl.text.trim(),
           'plate': _plateCtrl.text.trim(),
-          'photoUrl': finalPhotoUrl, // ✅ always included
+          'photoUrl': finalPhotoUrl,
           'isRented': _isRented,
           'pricePerDay': double.tryParse(_priceCtrl.text.trim()) ?? 0.0,
           'description': _descCtrl.text.trim(),
           'color': _colorCtrl.text.trim(),
           'year': int.tryParse(_yearCtrl.text.trim()) ?? 0,
           'mileage': int.tryParse(_mileageCtrl.text.trim()) ?? 0,
-          'qrCode': qrCode, // ✅ included from the start
+          'qrCode': qrCode,
+          'lat': lat, // AJOUTÉ
+          'lng': lng, // AJOUTÉ
         });
 
         if (mounted) {
@@ -576,7 +736,6 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
           );
         }
       } else {
-        // Editing existing car
         await FirebaseFirestore.instance
             .collection('cars')
             .doc(widget.car!.id)
@@ -584,12 +743,15 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
           'model': _modelCtrl.text.trim(),
           'brand': _brandCtrl.text.trim(),
           'plate': _plateCtrl.text.trim(),
-          'photoUrl': finalPhotoUrl, // ✅ always included
+          'photoUrl': finalPhotoUrl,
           'isRented': _isRented,
           'pricePerDay': double.tryParse(_priceCtrl.text.trim()) ?? 0.0,
           'description': _descCtrl.text.trim(),
           'color': _colorCtrl.text.trim(),
           'year': int.tryParse(_yearCtrl.text.trim()) ?? 0,
+          'mileage': int.tryParse(_mileageCtrl.text.trim()) ?? 0,
+          'lat': lat, // AJOUTÉ
+          'lng': lng, // AJOUTÉ
         });
 
         if (mounted) {
@@ -633,7 +795,6 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Handle
               Center(
                 child: Container(
                   width: 40,
@@ -690,19 +851,79 @@ class _AddEditCarSheetState extends State<_AddEditCarSheet> {
               ),
               const SizedBox(height: 16),
 
-              // Fields
+              // Fields de base
               _field(_brandCtrl, 'brand'.tr(), Icons.branding_watermark),
               _field(_modelCtrl, 'model'.tr(), Icons.directions_car),
               _field(_plateCtrl, 'plate'.tr(), Icons.confirmation_number),
               _field(_colorCtrl, 'color'.tr(), Icons.color_lens),
               _field(_yearCtrl, 'year'.tr(), Icons.calendar_today,
                   keyboardType: TextInputType.number),
-              _field(_mileageCtrl, 'Mileage (km)', Icons.speed, // ✅ add
+              _field(_mileageCtrl, 'Mileage (km)', Icons.speed,
                   keyboardType: TextInputType.number),
               _field(_priceCtrl, 'price_per_day'.tr(), Icons.attach_money,
                   keyboardType: TextInputType.number),
               _field(_descCtrl, 'description'.tr(), Icons.description,
                   maxLines: 3, required: false),
+
+              // NOUVEAUX champs GPS
+              const SizedBox(height: 8),
+              const Divider(color: Color(0xFF4FC3F7)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.gps_fixed,
+                      size: 16, color: Color(0xFF4FC3F7)),
+                  const SizedBox(width: 8),
+                  Text(
+                    'gps_coordinates'.tr(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Color(0xFF1A1A2E),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _field(_latCtrl, 'Latitude', Icons.gps_fixed,
+                        keyboardType:
+                            TextInputType.numberWithOptions(decimal: true),
+                        required: false),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _field(_lngCtrl, 'Longitude', Icons.gps_not_fixed,
+                        keyboardType:
+                            TextInputType.numberWithOptions(decimal: true),
+                        required: false),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.blue[50],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline,
+                        size: 16, color: Color(0xFF4FC3F7)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'gps_help'.tr(),
+                        style: const TextStyle(
+                            fontSize: 11, color: Color(0xFF555555)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
               // Toggle rented
               SwitchListTile(

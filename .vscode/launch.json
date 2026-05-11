@@ -1,0 +1,66 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "rentacar (Chrome)",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "chrome",
+            "args": [
+                "--web-port=5000",
+                "--web-hostname=localhost"
+            ]
+        },
+        {
+            "name": "rentacar (Edge)",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "edge",
+            "args": [
+                "--web-port=5000",
+                "--web-hostname=localhost"
+            ]
+        },
+        {
+            "name": "rentacar (Android Emulator)",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "emulator"
+        },
+        {
+            "name": "rentacar (iOS Simulator)",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "iphone"
+        },
+        {
+            "name": "rentacar (profile mode)",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "profile",
+            "args": [
+                "--web-port=5000"
+            ]
+        },
+        {
+            "name": "rentacar (release mode)",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "release",
+            "args": [
+                "--web-port=5000"
+            ]
+        },
+        {
+            "name": "rentacar (Web Release)",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "chrome",
+            "flutterMode": "release",
+            "args": [
+                "--web-port=5000",
+                "--web-renderer=html"
+            ]
+        }
+    ]
+}

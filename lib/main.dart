@@ -23,7 +23,7 @@ void main() async {
       path: 'assets/lang',
       fallbackLocale: const Locale('en'),
       startLocale: const Locale('en'),
-      useOnlyLangCode: false,
+      useOnlyLangCode: true,
       assetLoader: const RootBundleAssetLoader(),
       child: const MyApp(),
     ),

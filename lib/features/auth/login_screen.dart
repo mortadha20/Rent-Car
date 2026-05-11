@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:provider/provider.dart';
-import '../../core/providers/app_provider.dart';
 import '../../core/services/auth_service.dart';
 import '../home/home_screen.dart';
 
@@ -26,7 +24,6 @@ class _LoginScreenState extends State<LoginScreen>
     super.initState();
     _checkBiometricAvailability();
 
-    // Setup animations
     _animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
@@ -74,7 +71,6 @@ class _LoginScreenState extends State<LoginScreen>
 
     if (success && mounted) {
       final bool alreadyEnabled = await _authService.isBiometricEnabled();
-
       if (!alreadyEnabled) {
         _showBiometricActivationDialog();
       } else {
@@ -205,12 +201,8 @@ class _LoginScreenState extends State<LoginScreen>
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
             const HomeScreen(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(
-            opacity: animation,
-            child: child,
-          );
-        },
+        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+            FadeTransition(opacity: animation, child: child),
         transitionDuration: const Duration(milliseconds: 500),
       ),
     );
@@ -239,11 +231,74 @@ class _LoginScreenState extends State<LoginScreen>
     if (mounted) setState(() => _isLoading = false);
   }
 
+  // ── Language Picker ──────────────────────────────────────────────────────────
+  Widget _buildLanguagePicker() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _langChip('Français', const Locale('fr'), '🇫🇷'),
+          const SizedBox(width: 8),
+          _langChip('English', const Locale('en'), '🇬🇧'),
+          const SizedBox(width: 8),
+          _langChip('العربية', const Locale('ar'), '🇹🇳'),
+        ],
+      ),
+    );
+  }
+
+  Widget _langChip(String label, Locale locale, String flag) {
+    final bool isSelected = context.locale == locale;
+    return GestureDetector(
+      onTap: () => context.setLocale(locale),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Colors.white.withOpacity(0.15)
+              : Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF4FC3F7)
+                : Colors.white.withOpacity(0.15),
+            width: isSelected ? 2 : 1,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFF4FC3F7).withOpacity(0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : [],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(flag, style: const TextStyle(fontSize: 14)),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                color: isSelected
+                    ? Colors.white
+                    : Colors.white.withOpacity(0.6),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isRtl = context.locale.languageCode == 'ar';
-    final size = MediaQuery.of(context).size;
-
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
@@ -258,213 +313,235 @@ class _LoginScreenState extends State<LoginScreen>
           ),
         ),
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: SizedBox(
-              height: size.height -
-                  MediaQuery.of(context).padding.top -
-                  MediaQuery.of(context).padding.bottom,
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: SlideTransition(
-                  position: _slideAnimation,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // Top decorative element
-                      Container(
-                        width: 80,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF4FC3F7), Color(0xFF0288D1)],
-                          ),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(height: 40),
+          child: Column(
+            children: [
+              // ── Language picker at the very top ──
+              _buildLanguagePicker(),
 
-                      // App Icon with glow effect
-                      Container(
-                        width: 120,
-                        height: 120,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF4FC3F7), Color(0xFF0288D1)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF4FC3F7).withOpacity(0.4),
-                              blurRadius: 30,
-                              spreadRadius: 5,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.directions_car,
-                          size: 60,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 40),
-
-                      // Welcome Text
-                      Text(
-                        'welcome'.tr(),
-                        style: const TextStyle(
-                          fontSize: 34,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Subtitle
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          'login_to_continue'.tr(),
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: Colors.white.withOpacity(0.8),
-                            letterSpacing: 0.3,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      const SizedBox(height: 60),
-
-                      // Google Sign In Button
-                      _buildSignInButton(
-                        onPressed: _isLoading ? null : _signInWithGoogle,
-                        icon: 'assets/google_icon.png',
-                        iconWidget: Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.g_mobiledata,
-                            size: 24,
-                            color: Color(0xFF4285F4),
-                          ),
-                        ),
-                        label: 'google_signin'.tr(),
-                        backgroundColor: Colors.white,
-                        textColor: const Color(0xFF1A1A2E),
-                        gradient: null,
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Biometric Button (if available)
-                      if (_biometricAvailable)
-                        _buildSignInButton(
-                          onPressed: _isLoading ? null : _signInWithBiometrics,
-                          icon: null,
-                          iconWidget: const Icon(
-                            Icons.fingerprint,
-                            size: 28,
-                            color: Colors.white,
-                          ),
-                          label: 'biometric_login'.tr(),
-                          backgroundColor: Colors.transparent,
-                          textColor: Colors.white,
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF4FC3F7), Color(0xFF0288D1)],
-                          ),
-                          border: Border.all(
-                            color: const Color(0xFF4FC3F7).withOpacity(0.5),
-                            width: 1.5,
-                          ),
-                        ),
-
-                      const SizedBox(height: 50),
-
-                      // Loading indicator
-                      if (_isLoading)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 20),
-                          child: const CircularProgressIndicator(
-                            color: Color(0xFF4FC3F7),
-                          ),
-                        ),
-
-                      // Divider
-                      Row(
+              // ── Scrollable content ──
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 16,
+                  ),
+                  child: FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: SlideTransition(
+                      position: _slideAnimation,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Expanded(
-                            child: Container(
-                              height: 1,
-                              color: Colors.white.withOpacity(0.1),
+                          // Top decorative element
+                          Container(
+                            width: 80,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [
+                                  Color(0xFF4FC3F7),
+                                  Color(0xFF0288D1),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(2),
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Icon(
-                              Icons.security,
-                              color: Colors.white.withOpacity(0.3),
-                              size: 20,
-                            ),
-                          ),
-                          Expanded(
-                            child: Container(
-                              height: 1,
-                              color: Colors.white.withOpacity(0.1),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
+                          const SizedBox(height: 24),
 
-                      // Bottom secure message
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.05),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Colors.white.withOpacity(0.1),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.verified_user,
-                              size: 16,
-                              color: const Color(0xFF4FC3F7).withOpacity(0.8),
+                          // App Icon with glow effect
+                          Container(
+                            width: 120,
+                            height: 120,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(
+                                colors: [
+                                  Color(0xFF4FC3F7),
+                                  Color(0xFF0288D1),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF4FC3F7)
+                                      .withOpacity(0.4),
+                                  blurRadius: 30,
+                                  spreadRadius: 5,
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'secure_login'.tr(),
+                            child: const Icon(
+                              Icons.directions_car,
+                              size: 60,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+
+                          // Welcome Text
+                          Text(
+                            'welcome'.tr(),
+                            style: const TextStyle(
+                              fontSize: 34,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                              letterSpacing: 0.5,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Subtitle
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              'login_to_continue'.tr(),
                               style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.white.withOpacity(0.5),
+                                fontSize: 15,
+                                color: Colors.white.withOpacity(0.8),
                                 letterSpacing: 0.3,
                               ),
                               textAlign: TextAlign.center,
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: 36),
+
+                          // Google Sign In Button
+                          _buildSignInButton(
+                            onPressed: _isLoading ? null : _signInWithGoogle,
+                            iconWidget: Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.g_mobiledata,
+                                size: 24,
+                                color: Color(0xFF4285F4),
+                              ),
+                            ),
+                            label: 'google_signin'.tr(),
+                            backgroundColor: Colors.white,
+                            textColor: const Color(0xFF1A1A2E),
+                            gradient: null,
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Biometric Button (if available)
+                          if (_biometricAvailable)
+                            _buildSignInButton(
+                              onPressed:
+                                  _isLoading ? null : _signInWithBiometrics,
+                              iconWidget: const Icon(
+                                Icons.fingerprint,
+                                size: 28,
+                                color: Colors.white,
+                              ),
+                              label: 'biometric_login'.tr(),
+                              backgroundColor: Colors.transparent,
+                              textColor: Colors.white,
+                              gradient: const LinearGradient(
+                                colors: [
+                                  Color(0xFF4FC3F7),
+                                  Color(0xFF0288D1),
+                                ],
+                              ),
+                              border: Border.all(
+                                color: const Color(0xFF4FC3F7).withOpacity(0.5),
+                                width: 1.5,
+                              ),
+                            ),
+
+                          const SizedBox(height: 32),
+
+                          // Loading indicator
+                          if (_isLoading)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 20),
+                              child: const CircularProgressIndicator(
+                                color: Color(0xFF4FC3F7),
+                              ),
+                            ),
+
+                          // Divider
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  height: 1,
+                                  color: Colors.white.withOpacity(0.1),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: Icon(
+                                  Icons.security,
+                                  color: Colors.white.withOpacity(0.3),
+                                  size: 20,
+                                ),
+                              ),
+                              Expanded(
+                                child: Container(
+                                  height: 1,
+                                  color: Colors.white.withOpacity(0.1),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+
+                          // Bottom secure message
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.05),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.1),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.verified_user,
+                                  size: 16,
+                                  color: const Color(0xFF4FC3F7)
+                                      .withOpacity(0.8),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'secure_login'.tr(),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.white.withOpacity(0.5),
+                                    letterSpacing: 0.3,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -473,7 +550,6 @@ class _LoginScreenState extends State<LoginScreen>
 
   Widget _buildSignInButton({
     required VoidCallback? onPressed,
-    required String? icon,
     required Widget iconWidget,
     required String label,
     required Color backgroundColor,
